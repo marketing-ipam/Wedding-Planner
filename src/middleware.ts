@@ -47,11 +47,11 @@ export async function middleware(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() kiểm tra JWT ngay tại server (khoá bất đối xứng) và tự làm mới token sắp hết hạn,
+  // nhanh hơn getUser() vốn phải gọi sang Supabase ở mỗi request.
+  const { data } = await supabase.auth.getClaims();
 
-  return guard(request, !!user, response);
+  return guard(request, !!data?.claims?.sub, response);
 }
 
 export const config = {
