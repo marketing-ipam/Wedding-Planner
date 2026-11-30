@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { WEDDING_TEMPLATE } from "@/lib/templates";
+import { explainDbError, seedTemplate } from "@/lib/seed";
 import { parseMoney } from "@/lib/format";
 
 export type OnboardState = { error?: string } | undefined;
@@ -24,29 +24,12 @@ export async function createWedding(_: OnboardState, fd: FormData): Promise<Onbo
     p_role: role,
     p_display_name: displayName,
   });
-  if (error || !weddingId) return { error: error?.message ?? "Không tạo được đám cưới." };
+  if (error || !weddingId) return { error: explainDbError(error?.message ?? "Không tạo được đám cưới.") };
 
+  // Sổ đã tạo xong. Nếu tạo phần mẫu lỗi, người dùng vẫn vào được và bấm "Tạo giai đoạn mẫu" sau.
   if (useTemplate) {
-    const { data: phases, error: pErr } = await supabase
-      .from("phases")
-      .insert(WEDDING_TEMPLATE.map((p, i) => ({ wedding_id: weddingId, name: p.name, sort_order: i })))
-      .select("id, sort_order");
-    if (pErr || !phases) return { error: pErr?.message ?? "Không tạo được giai đoạn mẫu." };
-
-    const byOrder = new Map(phases.map((p) => [p.sort_order, p.id]));
-    const tasks = WEDDING_TEMPLATE.flatMap((p, i) =>
-      p.tasks.map((t, j) => ({
-        wedding_id: weddingId,
-        phase_id: byOrder.get(i)!,
-        title: t.title,
-        category: t.category,
-        assignee: t.assignee ?? "both",
-        payer: t.payer ?? "chung",
-        sort_order: j,
-      })),
-    );
-    const { error: tErr } = await supabase.from("tasks").insert(tasks);
-    if (tErr) return { error: tErr.message };
+    const err = await seedTemplate(supabase, weddingId);
+    if (err) return { error: explainDbError(err) + " Sổ cưới đã được tạo — tải lại trang để vào và tạo lại phần mẫu." };
   } else {
     await supabase.from("phases").insert({ wedding_id: weddingId, name: "Chuẩn bị chung", sort_order: 0 });
   }

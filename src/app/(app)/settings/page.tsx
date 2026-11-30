@@ -2,6 +2,7 @@ import { getContext, getPhasesAndTasks } from "@/lib/data";
 import { ROLE_LABELS } from "@/lib/types";
 import { InviteCode, PhaseManager, WeddingForm } from "./forms";
 import { DEMO_MODE } from "@/lib/supabase/server";
+import { SeedTemplateButton } from "@/components/seed-template-button";
 import { resetDemo } from "../../(auth)/actions";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -36,6 +37,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="card">
         <h2 className="mb-1 font-display text-xl font-semibold">Giai đoạn</h2>
         <p className="mb-4 text-sm text-muted">Đổi tên, sắp xếp thứ tự hoặc đặt ngày diễn ra cho từng giai đoạn. Ngày này là mốc sự kiện được đếm ngược ở trang Tổng quan.</p>
+        {phases.length === 0 && <div className="mb-3"><SeedTemplateButton /></div>}
         <PhaseManager phases={phases} counts={counts} />
       </section>
 

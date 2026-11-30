@@ -19,7 +19,10 @@ Thêm `NEXT_PUBLIC_DEMO_MODE=1` vào `.env.local` rồi `npm run dev`. App dùng
 
 ### 1. Tạo project Supabase (miễn phí)
 1. Vào https://supabase.com → **New project**.
-2. Mở **SQL Editor**, lần lượt dán và **Run** `supabase/migrations/0001_init.sql` rồi `0002_payments_attachments.sql` (tạo bảng thanh toán, ảnh đính kèm và bucket Storage riêng tư `attachments`).
+2. Mở **SQL Editor**, lần lượt dán và **Run** theo đúng thứ tự:
+   - `supabase/migrations/0001_init.sql` — bảng chính, phân quyền RLS, hàm tạo/tham gia đám cưới
+   - `supabase/migrations/0002_payments_attachments.sql` — thanh toán, ảnh đính kèm, bucket Storage riêng tư `attachments`
+   - `supabase/migrations/0003_grants.sql` — cấp quyền bảng cho người dùng đã đăng nhập (project Supabase mới không tự cấp; thiếu bước này sẽ gặp lỗi *permission denied*)
 3. **Authentication → Sign In / Providers → Email**: nếu không muốn phải xác nhận email khi đăng ký, tắt *Confirm email*.
 4. **Project Settings → API**: chép *Project URL* và *anon public key*.
 
@@ -29,6 +32,8 @@ cp .env.example .env.local   # rồi điền URL và anon key
 npm install
 npm run dev                  # http://localhost:3000
 ```
+
+> **Lỗi "fetch failed" khi đăng ký/đăng nhập?** Thường do phần mềm diệt virus hoặc proxy công ty kiểm tra HTTPS bằng chứng chỉ riêng. Lệnh `npm run dev` / `npm run start` đã chạy Node với `--use-system-ca` để dùng kho chứng chỉ của Windows/macOS; nếu tự chạy `next` trực tiếp, hãy đặt biến `NODE_USE_SYSTEM_CA=1`.
 
 ### 3. Sử dụng
 1. Người thứ nhất **Đăng ký** → chọn vai (cô dâu/chú rể), ngày cưới, ngân sách → nhận **mã mời** 6 ký tự ở trang Cài đặt.

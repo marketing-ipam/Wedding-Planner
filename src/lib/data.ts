@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
+import { explainDbError } from "./seed";
 import type { Attachment, Member, Payment, Phase, Task, Wedding } from "./types";
 
 /** Người dùng hiện tại + đám cưới của họ. Chuyển hướng nếu chưa đăng nhập / chưa có đám cưới. */
@@ -11,15 +12,17 @@ export const getContext = cache(async () => {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: me } = await supabase.from("members").select("*").eq("user_id", user.id).maybeSingle<Member>();
+  const { data: me, error: meErr } = await supabase.from("members").select("*").eq("user_id", user.id).maybeSingle<Member>();
+  if (meErr) throw new Error(explainDbError(meErr.message));
   if (!me) redirect("/onboarding");
 
-  const [{ data: wedding }, { data: members }] = await Promise.all([
+  const [{ data: wedding, error: wErr }, { data: members }] = await Promise.all([
     supabase.from("weddings").select("*").eq("id", me.wedding_id).single<Wedding>(),
     supabase.from("members").select("*").eq("wedding_id", me.wedding_id).returns<Member[]>(),
   ]);
+  if (wErr || !wedding) throw new Error(explainDbError(wErr?.message ?? "Không tải được thông tin đám cưới."));
 
-  return { supabase, user, me, wedding: wedding!, members: members ?? [] };
+  return { supabase, user, me, wedding, members: members ?? [] };
 });
 
 /** Giai đoạn, công việc, thanh toán và danh sách ảnh (không kèm URL) của đám cưới. */

@@ -5,6 +5,7 @@ import { setTaskStatus } from "../actions";
 import { TaskDialog } from "@/components/task-dialog";
 import { ProgressBar } from "@/components/progress-bar";
 import { DueChip, UrgencyLegend } from "@/components/due-chip";
+import { SeedTemplateButton } from "@/components/seed-template-button";
 import type { Assignee, Attachment, Category, Member, Payment, Phase, Status, Task } from "@/lib/types";
 import { ASSIGNEE_LABELS, CATEGORY_LABELS, PAID_BY_ORDER, ROLE_LABELS, STATUS_LABELS, paidByLabel } from "@/lib/types";
 import { formatVND } from "@/lib/format";
@@ -247,7 +248,7 @@ export function TaskBoard({
         {filtered && visible.length === 0 && (
           <p className="card text-center text-sm text-muted">Không có công việc nào khớp bộ lọc.</p>
         )}
-        {!phases.length && <p className="text-sm text-muted">Chưa có giai đoạn nào — thêm ở trang Cài đặt.</p>}
+        {!phases.length && <SeedTemplateButton />}
       </div>
 
       {editing && (!editing.taskId || editingTask) && (

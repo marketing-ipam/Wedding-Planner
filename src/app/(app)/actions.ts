@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/data";
 import { parseMoney } from "@/lib/format";
+import { explainDbError, seedTemplate } from "@/lib/seed";
 import { ASSIGNEE_LABELS, CATEGORY_LABELS, PAID_BY_ORDER, PAYER_LABELS, STATUS_LABELS } from "@/lib/types";
 import type { Status } from "@/lib/types";
 
@@ -201,6 +202,16 @@ export async function savePhase(_: ActionResult, fd: FormData): Promise<ActionRe
       .insert({ wedding_id: wedding.id, name, target_date, sort_order: (last?.sort_order ?? -1) + 1 });
     if (error) return { error: error.message };
   }
+  return done();
+}
+
+/** Tạo giai đoạn + việc mẫu cho sổ chưa có giai đoạn nào. */
+export async function seedPhases(): Promise<ActionResult> {
+  const { supabase, wedding } = await getContext();
+  const { count } = await supabase.from("phases").select("id", { count: "exact", head: true }).eq("wedding_id", wedding.id);
+  if (count) return { error: "Sổ cưới đã có giai đoạn." };
+  const err = await seedTemplate(supabase, wedding.id);
+  if (err) return { error: explainDbError(err) };
   return done();
 }
 

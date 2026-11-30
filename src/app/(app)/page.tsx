@@ -9,6 +9,7 @@ import { CategoryCostChart, PhaseCostChart } from "@/components/charts";
 import { Countdown } from "@/components/countdown";
 import { DueChip, UrgencyLegend } from "@/components/due-chip";
 import { PersonBadge } from "@/components/person-badge";
+import { SeedTemplateButton } from "@/components/seed-template-button";
 
 export default async function DashboardPage() {
   const { wedding, members } = await getContext();
@@ -77,6 +78,8 @@ export default async function DashboardPage() {
           </p>
         </div>
       </section>
+
+      {phases.length === 0 && <SeedTemplateButton />}
 
       {/* Mốc sự kiện */}
       {milestones.length > 0 && (

@@ -12,8 +12,26 @@ export async function login(_: AuthState, formData: FormData): Promise<AuthState
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
   });
-  if (error) return { error: "Email hoặc mật khẩu không đúng." };
+  if (error) return { error: isNetworkError(error) ? NETWORK_MSG : "Email hoặc mật khẩu không đúng." };
   redirect("/");
+}
+
+const NETWORK_MSG =
+  "Không kết nối được tới máy chủ Supabase. Kiểm tra mạng, NEXT_PUBLIC_SUPABASE_URL trong .env.local, hoặc phần mềm diệt virus/tường lửa đang chặn kết nối.";
+
+function isNetworkError(e: { message?: string; name?: string; status?: number }) {
+  return /fetch failed|network|ENOTFOUND|ECONN|certificate/i.test(e.message ?? "") || e.name === "AuthRetryableFetchError";
+}
+
+/** Đổi thông báo lỗi Supabase (tiếng Anh) sang tiếng Việt dễ hiểu. */
+function authErrorMessage(e: { message?: string; name?: string; status?: number }) {
+  if (isNetworkError(e)) return NETWORK_MSG;
+  const m = e.message ?? "";
+  if (/already registered|already exists/i.test(m)) return "Email này đã được đăng ký. Hãy đăng nhập.";
+  if (/invalid.*email|email.*invalid/i.test(m)) return "Email không hợp lệ.";
+  if (/password/i.test(m)) return "Mật khẩu chưa đạt yêu cầu: " + m;
+  if (/rate limit/i.test(m)) return "Thao tác quá nhiều lần, vui lòng thử lại sau ít phút.";
+  return m || "Có lỗi xảy ra, vui lòng thử lại.";
 }
 
 export async function signup(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -24,7 +42,7 @@ export async function signup(_: AuthState, formData: FormData): Promise<AuthStat
     email: String(formData.get("email") ?? "").trim(),
     password,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: authErrorMessage(error) };
   if (!data.session) {
     return { message: "Đã gửi email xác nhận. Hãy mở email, xác nhận rồi quay lại đăng nhập." };
   }
