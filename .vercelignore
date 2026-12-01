@@ -1,0 +1,8 @@
+# Không tải lên Vercel khi deploy bằng CLI — biến môi trường đã khai báo trên Vercel
+.env*
+!.env.example
+.demo-data.json
+.demo-uploads
+.claude
+.next
+node_modules

@@ -45,3 +45,4 @@ next-env.d.ts
 # demo mode data
 .demo-data.json
 .demo-uploads/
+.vercel
