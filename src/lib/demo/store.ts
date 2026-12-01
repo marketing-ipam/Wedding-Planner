@@ -26,9 +26,10 @@ export interface DemoDB {
   tasks: Row[];
   payments: Row[];
   attachments: Row[];
+  subtasks: Row[];
 }
 
-const VERSION = 2;
+const VERSION = 3;
 const FILE = path.join(process.cwd(), ".demo-data.json");
 export const UPLOAD_DIR = path.join(process.cwd(), ".demo-uploads");
 
@@ -91,7 +92,7 @@ function inDays(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-type Sample = Row & { doneBy?: "bride" | "groom"; pays?: [number, PaidBy, number][] };
+type Sample = Row & { doneBy?: "bride" | "groom"; pays?: [number, PaidBy, number][]; subs?: [string, boolean, number | null][] };
 
 function seedDB(): DemoDB {
   const bride: DemoUser = { id: randomUUID(), email: DEMO_ACCOUNTS.bride.email, password: DEMO_ACCOUNTS.bride.password };
@@ -113,6 +114,7 @@ function seedDB(): DemoDB {
     tasks: [],
     payments: [],
     attachments: [],
+    subtasks: [],
   };
 
   // Mốc: Chuẩn bị chung, Dạm ngõ (sắp tới), Ăn hỏi, Vu quy, Thành hôn, Tiệc cưới, Sau cưới
@@ -123,7 +125,7 @@ function seedDB(): DemoDB {
     const phaseId = randomUUID();
     db.phases.push({ id: phaseId, wedding_id: weddingId, name: p.name, sort_order: i, target_date: phaseDates[i] ?? null, created_at: t });
     p.tasks.forEach((tt, j) => {
-      const { doneBy, pays = [], ...rest } = sample[tt.title] ?? {};
+      const { doneBy, pays = [], subs = [], ...rest } = sample[tt.title] ?? {};
       const doneUid = rest.status === "done" ? (doneBy === "groom" ? groom.id : bride.id) : null;
       const task = newTask(
         {
@@ -142,6 +144,22 @@ function seedDB(): DemoDB {
         doneUid ?? bride.id,
       );
       db.tasks.push(task);
+      subs.forEach(([title, done, dueIn], k) => {
+        db.subtasks.push({
+          id: randomUUID(),
+          wedding_id: weddingId,
+          task_id: task.id,
+          title,
+          done,
+          due_date: dueIn == null ? null : inDays(dueIn),
+          sort_order: k,
+          completed_by: done ? bride.id : null,
+          completed_at: done ? t : null,
+          created_by: bride.id,
+          created_at: t,
+          updated_at: t,
+        });
+      });
       for (const [amount, by, daysAgo] of pays) {
         db.payments.push({
           id: randomUUID(),
@@ -163,13 +181,17 @@ function seedDB(): DemoDB {
 /** Một ít số liệu mẫu để trang Tổng quan / Chi phí có nội dung. pays: [số tiền, người trả, cách đây n ngày] */
 const SAMPLE = (): Record<string, Sample> => ({
   "Chốt ngày cưới, xem ngày tốt": { status: "done", doneBy: "groom", estimated_cost: 500_000, actual_cost: 500_000, pays: [[500_000, "family_groom", 30]] },
-  "Lập danh sách khách mời": { status: "in_progress", due_date: inDays(2) },
+  "Lập danh sách khách mời": {
+    status: "in_progress", due_date: inDays(2),
+    subs: [["Khách nhà trai", true, null], ["Khách nhà gái", false, 1], ["Bạn bè & đồng nghiệp", false, -1], ["Chốt số bàn với nhà hàng", false, 6]],
+  },
   "Chọn và đặt nhẫn cưới": {
     status: "done", doneBy: "bride", estimated_cost: 30_000_000, actual_cost: 32_500_000, vendor: "Tiệm vàng Kim Hoàn",
     pays: [[10_000_000, "bride", 20], [22_500_000, "groom", 10]],
   },
   "Chụp ảnh cưới (pre-wedding)": {
     status: "in_progress", estimated_cost: 25_000_000, actual_cost: 24_000_000, due_date: inDays(10), vendor: "Studio Mây",
+    subs: [["Chọn concept & địa điểm", true, null], ["Thử trang phục chụp", false, 5], ["Chụp ngoại cảnh", false, 9], ["Duyệt & chọn ảnh in", false, 25]],
     pays: [[10_000_000, "groom", 15]],
   },
   "Thuê/may váy cưới, áo dài": { estimated_cost: 15_000_000, due_date: inDays(-2) },

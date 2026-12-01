@@ -87,6 +87,54 @@ export async function deleteTask(id: string): Promise<ActionResult> {
   return done();
 }
 
+// ---------- Subtasks (hạng mục con) ----------
+
+export async function addSubtask(taskId: string, title: string, dueDate: string | null): Promise<ActionResult> {
+  const { supabase, wedding } = await getContext();
+  const t = title.trim();
+  if (!t) return { error: "Nhập tên hạng mục con." };
+  const { data: last } = await supabase
+    .from("subtasks")
+    .select("sort_order")
+    .eq("task_id", taskId)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { error } = await supabase.from("subtasks").insert({
+    wedding_id: wedding.id,
+    task_id: taskId,
+    title: t,
+    due_date: dueDate || null,
+    sort_order: ((last?.sort_order as number | undefined) ?? -1) + 1,
+  });
+  if (error) return { error: explainDbError(error.message) };
+  return done();
+}
+
+export async function updateSubtask(
+  id: string,
+  patch: { title?: string; due_date?: string | null; done?: boolean },
+): Promise<ActionResult> {
+  const { supabase } = await getContext();
+  const row: Record<string, unknown> = {};
+  if (patch.title !== undefined) {
+    if (!patch.title.trim()) return { error: "Tên hạng mục con không được để trống." };
+    row.title = patch.title.trim();
+  }
+  if (patch.due_date !== undefined) row.due_date = patch.due_date || null;
+  if (patch.done !== undefined) row.done = patch.done;
+  const { error } = await supabase.from("subtasks").update(row).eq("id", id);
+  if (error) return { error: explainDbError(error.message) };
+  return done();
+}
+
+export async function deleteSubtask(id: string): Promise<ActionResult> {
+  const { supabase } = await getContext();
+  const { error } = await supabase.from("subtasks").delete().eq("id", id);
+  if (error) return { error: explainDbError(error.message) };
+  return done();
+}
+
 // ---------- Payments ----------
 
 export async function addPayment(_: ActionResult, fd: FormData): Promise<ActionResult> {

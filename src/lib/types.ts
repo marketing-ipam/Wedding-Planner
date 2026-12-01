@@ -73,6 +73,19 @@ export interface Payment {
   created_at: string;
 }
 
+export interface Subtask {
+  id: string;
+  wedding_id: string;
+  task_id: string;
+  title: string;
+  done: boolean;
+  due_date: string | null;
+  sort_order: number;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
 export interface Attachment {
   id: string;
   wedding_id: string;

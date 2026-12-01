@@ -13,7 +13,7 @@ import { SeedTemplateButton } from "@/components/seed-template-button";
 
 export default async function DashboardPage() {
   const { wedding, members } = await getContext();
-  const { phases, tasks, payments } = await getPhasesAndTasks(wedding.id);
+  const { phases, tasks, payments, subtasks } = await getPhasesAndTasks(wedding.id);
 
   const overall = progress(tasks);
   const money = sumMoney(tasks);
@@ -36,10 +36,21 @@ export default async function DashboardPage() {
     .sort((a, b) => a.date.localeCompare(b.date) || (a.key === "wedding" ? 1 : -1));
   const nextMilestone = milestones.find((m) => daysUntil(m.date) >= 0);
 
-  const upcoming = tasks
-    .filter((t) => t.status !== "done" && t.due_date)
-    .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
-    .slice(0, 6);
+  // Việc và hạng mục con chưa xong có hạn chót, gần nhất trước
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const upcoming = [
+    ...tasks
+      .filter((t) => t.status !== "done" && t.due_date)
+      .map((t) => ({ key: t.id, title: t.title, parent: null as string | null, due: t.due_date!, assignee: t.assignee })),
+    ...subtasks
+      .filter((s) => !s.done && s.due_date && taskById.get(s.task_id)?.status !== "done")
+      .map((s) => {
+        const parent = taskById.get(s.task_id);
+        return { key: s.id, title: s.title, parent: parent?.title ?? null, due: s.due_date!, assignee: parent?.assignee ?? "both" };
+      }),
+  ]
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 8);
 
   const recentDone = tasks
     .filter((t) => t.status === "done" && t.completed_at)
@@ -237,12 +248,14 @@ export default async function DashboardPage() {
           {upcoming.length ? (
             <ul className="space-y-2 text-sm">
               {upcoming.map((t) => (
-                <li key={t.id} className="flex items-start justify-between gap-3">
+                <li key={t.key} className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
-                    <span className="block truncate">{t.title}</span>
-                    <span className="text-xs text-muted">{ASSIGNEE_LABELS[t.assignee]} · {formatDate(t.due_date)}</span>
+                    <span className="block truncate">{t.parent && <span className="text-muted">↳ </span>}{t.title}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {t.parent ? `Thuộc: ${t.parent}` : ASSIGNEE_LABELS[t.assignee]} · {formatDate(t.due)}
+                    </span>
                   </span>
-                  <DueChip date={t.due_date!} className="shrink-0" />
+                  <DueChip date={t.due} className="shrink-0" />
                 </li>
               ))}
             </ul>

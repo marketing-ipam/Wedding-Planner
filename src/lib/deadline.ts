@@ -26,6 +26,15 @@ export function urgencyForDate(date: string, th: Thresholds = TASK_THRESHOLDS, t
   return { days, urgency: urgencyOf(days, th) };
 }
 
+const RANK: Record<Urgency, number> = { overdue: 3, red: 2, yellow: 1, green: 0 };
+
+/** Mức khẩn cấp nhất trong danh sách (bỏ qua null). */
+export function worstUrgency(list: (Urgency | null | undefined)[]): Urgency | null {
+  let best: Urgency | null = null;
+  for (const u of list) if (u && (best === null || RANK[u] > RANK[best])) best = u;
+  return best;
+}
+
 /** "Quá hạn 2 ngày" / "Hôm nay" / "Ngày mai" / "Còn 12 ngày" */
 export function dueText(days: number): string {
   if (days < 0) return `Quá hạn ${-days} ngày`;

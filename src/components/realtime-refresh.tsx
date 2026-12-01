@@ -29,6 +29,7 @@ export function RealtimeRefresh({ weddingId }: { weddingId: string }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "phases", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "payments", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "attachments", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "subtasks", filter }, refresh)
       .subscribe();
     return () => {
       if (timer.current) clearTimeout(timer.current);

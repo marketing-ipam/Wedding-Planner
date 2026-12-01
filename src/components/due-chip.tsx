@@ -6,11 +6,14 @@ export function DueChip({
   date,
   milestone = false,
   showDate = false,
+  prefix,
   className = "",
 }: {
   date: string;
   milestone?: boolean;
   showDate?: boolean;
+  /** Chữ đứng trước, VD "Mục con:" */
+  prefix?: string;
   className?: string;
 }) {
   const { days, urgency } = urgencyForDate(date, milestone ? MILESTONE_THRESHOLDS : TASK_THRESHOLDS);
@@ -18,6 +21,7 @@ export function DueChip({
   return (
     <span className={`chip gap-1 ${s.chip} ${className}`} title={`${s.label} — hạn ${formatDate(date)}`} suppressHydrationWarning>
       <span aria-hidden>{s.icon}</span>
+      {prefix && <span>{prefix}</span>}
       {dueText(days)}
       {showDate && <span className="opacity-75">· {formatDate(date)}</span>}
     </span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueText, MILESTONE_THRESHOLDS, TASK_THRESHOLDS, urgencyForDate, urgencyOf } from "./deadline";
+import { dueText, MILESTONE_THRESHOLDS, TASK_THRESHOLDS, urgencyForDate, urgencyOf, worstUrgency } from "./deadline";
 import { phasePersonMatrix, statsByPerson } from "./stats";
 import type { Payment, Phase, Task } from "./types";
 
@@ -19,6 +19,12 @@ describe("urgency", () => {
   });
   it("tính theo ngày", () => {
     expect(urgencyForDate("2026-12-01", TASK_THRESHOLDS, new Date(2026, 10, 27))).toEqual({ days: 4, urgency: "yellow" });
+  });
+  it("worstUrgency chọn mức gấp nhất, bỏ qua null", () => {
+    expect(worstUrgency([null, "green", "yellow"])).toBe("yellow");
+    expect(worstUrgency(["red", "overdue", "green"])).toBe("overdue");
+    expect(worstUrgency([null, undefined])).toBeNull();
+    expect(worstUrgency([])).toBeNull();
   });
   it("dueText", () => {
     expect(dueText(-2)).toBe("Quá hạn 2 ngày");

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient, DEMO_MODE } from "./supabase/server";
 import { explainDbError } from "./seed";
-import type { Attachment, Member, Payment, Phase, Task, Wedding } from "./types";
+import type { Attachment, Member, Payment, Phase, Subtask, Task, Wedding } from "./types";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -14,6 +14,7 @@ interface Bundle {
   tasks: Task[];
   payments: Payment[];
   attachments: Attachment[];
+  subtasks: Subtask[];
 }
 
 /**
@@ -44,17 +45,17 @@ const loadBundle = cache(async (): Promise<{ supabase: Client; uid: string; bund
 
   const { data, error } = await supabase
     .from("members")
-    .select("*, wedding:weddings(*, members(*), phases(*), tasks(*), payments(*), attachments(*))")
+    .select("*, wedding:weddings(*, members(*), phases(*), tasks(*), payments(*), attachments(*), subtasks(*))")
     .eq("user_id", uid)
     .maybeSingle();
   if (error) throw new Error(explainDbError(error.message));
   if (!data) redirect("/onboarding");
 
   const { wedding: w, ...me } = data as Member & {
-    wedding: (Wedding & { members: Member[]; phases: Phase[]; tasks: Task[]; payments: Payment[]; attachments: Attachment[] }) | null;
+    wedding: (Wedding & { members: Member[]; phases: Phase[]; tasks: Task[]; payments: Payment[]; attachments: Attachment[]; subtasks: Subtask[] }) | null;
   };
   if (!w) throw new Error(explainDbError("Không tải được thông tin đám cưới."));
-  const { members, phases, tasks, payments, attachments, ...wedding } = w;
+  const { members, phases, tasks, payments, attachments, subtasks, ...wedding } = w;
 
   return {
     supabase,
@@ -67,6 +68,7 @@ const loadBundle = cache(async (): Promise<{ supabase: Client; uid: string; bund
       tasks: (tasks ?? []).sort(byOrder),
       payments: (payments ?? []).sort((a, b) => a.paid_at.localeCompare(b.paid_at) || a.created_at.localeCompare(b.created_at)),
       attachments: (attachments ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+      subtasks: (subtasks ?? []).sort(byOrder),
     },
   };
 });
@@ -76,7 +78,7 @@ async function loadBundleDemo(supabase: Client, uid: string): Promise<Bundle> {
   const { data: me } = await supabase.from("members").select("*").eq("user_id", uid).maybeSingle<Member>();
   if (!me) redirect("/onboarding");
   const w = me.wedding_id;
-  const [{ data: wedding }, { data: members }, { data: phases }, { data: tasks }, { data: payments }, { data: attachments }] =
+  const [{ data: wedding }, { data: members }, { data: phases }, { data: tasks }, { data: payments }, { data: attachments }, { data: subtasks }] =
     await Promise.all([
       supabase.from("weddings").select("*").eq("id", w).single<Wedding>(),
       supabase.from("members").select("*").eq("wedding_id", w).returns<Member[]>(),
@@ -84,6 +86,7 @@ async function loadBundleDemo(supabase: Client, uid: string): Promise<Bundle> {
       supabase.from("tasks").select("*").eq("wedding_id", w).order("sort_order").order("created_at").returns<Task[]>(),
       supabase.from("payments").select("*").eq("wedding_id", w).order("paid_at").order("created_at").returns<Payment[]>(),
       supabase.from("attachments").select("*").eq("wedding_id", w).order("created_at").returns<Attachment[]>(),
+      supabase.from("subtasks").select("*").eq("wedding_id", w).order("sort_order").order("created_at").returns<Subtask[]>(),
     ]);
   if (!wedding) throw new Error("Không tải được thông tin đám cưới.");
   return {
@@ -94,6 +97,7 @@ async function loadBundleDemo(supabase: Client, uid: string): Promise<Bundle> {
     tasks: tasks ?? [],
     payments: payments ?? [],
     attachments: attachments ?? [],
+    subtasks: subtasks ?? [],
   };
 }
 
@@ -107,5 +111,5 @@ export const getContext = cache(async () => {
 export const getPhasesAndTasks = cache(async (weddingId: string) => {
   void weddingId; // dữ liệu đã được tải cùng getContext
   const { bundle } = await loadBundle();
-  return { phases: bundle.phases, tasks: bundle.tasks, payments: bundle.payments, attachments: bundle.attachments };
+  return { phases: bundle.phases, tasks: bundle.tasks, payments: bundle.payments, attachments: bundle.attachments, subtasks: bundle.subtasks };
 });

@@ -8,11 +8,11 @@ import { logout } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { wedding, me } = await getContext();
-  const { tasks } = await getPhasesAndTasks(wedding.id);
+  const { tasks, subtasks } = await getPhasesAndTasks(wedding.id);
 
   return (
     <div className="min-h-dvh pb-20 sm:pb-8">
-      <DeadlineBanner tasks={tasks} />
+      <DeadlineBanner tasks={tasks} subtasks={subtasks} />
       <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="min-w-0">

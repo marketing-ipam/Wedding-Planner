@@ -13,7 +13,7 @@ export const SAFE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|jpe
 
 export const DEMO_COOKIE = "demo_uid";
 
-type Table = "weddings" | "members" | "phases" | "tasks" | "payments" | "attachments";
+type Table = "weddings" | "members" | "phases" | "tasks" | "payments" | "attachments" | "subtasks";
 type Result = { data: unknown; error: { message: string } | null; count?: number | null };
 type CookieJar = { get(name: string): { value: string } | undefined; set(name: string, value: string, opts?: object): void; delete(name: string): void };
 
@@ -34,6 +34,21 @@ function applyTaskTrigger(row: Row, old: Row | null, uid: string | null) {
     row.completed_by = uid;
     row.completed_at = new Date().toISOString();
   } else if (row.status === "done" && old) {
+    row.completed_by = old.completed_by;
+    row.completed_at = old.completed_at;
+  } else {
+    row.completed_by = null;
+    row.completed_at = null;
+  }
+}
+
+/** Giống trigger subtasks_before_write */
+function applySubtaskTrigger(row: Row, old: Row | null, uid: string | null) {
+  row.updated_at = new Date().toISOString();
+  if (row.done && (!old || !old.done)) {
+    row.completed_by = uid;
+    row.completed_at = new Date().toISOString();
+  } else if (row.done && old) {
     row.completed_by = old.completed_by;
     row.completed_at = old.completed_at;
   } else {
@@ -132,6 +147,11 @@ class Query implements PromiseLike<Result> {
           row = newTask(r, this.uid);
           applyTaskTrigger(row, null, this.uid);
           row.created_by = this.uid;
+        } else if (this.table === "subtasks") {
+          if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");
+          const now = new Date().toISOString();
+          row = { id: randomUUID(), done: false, due_date: null, sort_order: 0, created_by: this.uid, created_at: now, ...r };
+          applySubtaskTrigger(row, null, this.uid);
         } else if (this.table === "payments" || this.table === "attachments") {
           if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");
           if (this.table === "payments" && !((r.amount as number) > 0)) return err("Số tiền phải lớn hơn 0");
@@ -155,6 +175,7 @@ class Query implements PromiseLike<Result> {
         const old = { ...r };
         Object.assign(r, this.payload);
         if (this.table === "tasks") applyTaskTrigger(r, old, this.uid);
+        if (this.table === "subtasks") applySubtaskTrigger(r, old, this.uid);
         if (this.table === "payments") {
           syncPaid(db, old.task_id);
           syncPaid(db, r.task_id);
@@ -174,6 +195,7 @@ class Query implements PromiseLike<Result> {
         const ids = new Set(target.map((t) => t.id));
         db.payments = db.payments.filter((p) => !ids.has(p.task_id as string));
         db.attachments = db.attachments.filter((a) => !ids.has(a.task_id as string));
+        db.subtasks = db.subtasks.filter((x) => !ids.has(x.task_id as string));
       }
       if (this.table === "payments") target.forEach((p) => syncPaid(db, p.task_id));
       saveDB(db);
