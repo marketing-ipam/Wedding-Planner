@@ -7,6 +7,8 @@ import { ProgressBar } from "@/components/progress-bar";
 import { DueChip, UrgencyLegend } from "@/components/due-chip";
 import { SeedTemplateButton } from "@/components/seed-template-button";
 import { PencilIcon, SubtaskList } from "@/components/subtask-list";
+import { StatusSelect } from "@/components/status-select";
+import { effectiveStatus, STATUS_ORDER } from "@/lib/status";
 import type { Assignee, Attachment, Category, Member, Payment, Phase, Status, Subtask, Task } from "@/lib/types";
 import { ASSIGNEE_LABELS, CATEGORY_LABELS, PAID_BY_ORDER, ROLE_LABELS, STATUS_LABELS, paidByLabel } from "@/lib/types";
 import { formatVND } from "@/lib/format";
@@ -31,6 +33,7 @@ export function TaskBoard({
   members,
   me,
   initialDue = "all",
+  initialStatus,
 }: {
   phases: Phase[];
   tasks: Task[];
@@ -40,10 +43,11 @@ export function TaskBoard({
   members: Member[];
   me: Member;
   initialDue?: DueFilter;
+  initialStatus?: Status;
 }) {
   const [filters, setFilters] = useState<Filters>({
     assignee: "all",
-    status: initialDue === "all" ? "all" : "open",
+    status: initialStatus ?? (initialDue === "all" ? "all" : "open"),
     category: "all",
     due: initialDue,
     q: "",
@@ -54,8 +58,10 @@ export function TaskBoard({
     state.map((t) => (t.id === u.id ? { ...t, status: u.status, completed_by: u.status === "done" ? me.user_id : null } : t)),
   );
 
-  const [optimisticSubs, applySub] = useOptimistic(subtasks, (state, u: { id: string; done: boolean }) =>
-    state.map((s) => (s.id === u.id ? { ...s, done: u.done, completed_by: u.done ? me.user_id : null } : s)),
+  const [optimisticSubs, applySub] = useOptimistic(subtasks, (state, u: { id: string; status: Status }) =>
+    state.map((s) =>
+      s.id === u.id ? { ...s, status: u.status, done: u.status === "done", completed_by: u.status === "done" ? me.user_id : null } : s,
+    ),
   );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpand = (id: string) =>
@@ -66,13 +72,14 @@ export function TaskBoard({
       return next;
     });
 
-  const toggleSub = (s: Subtask) => {
+  const setSubStatus = (s: Subtask, status: Status) => {
     startTransition(async () => {
-      applySub({ id: s.id, done: !s.done });
-      const r = await updateSubtask(s.id, { done: !s.done });
+      applySub({ id: s.id, status });
+      const r = await updateSubtask(s.id, { status });
       if (r?.error) alert(r.error);
     });
   };
+  const toggleSub = (s: Subtask) => setSubStatus(s, s.status === "done" ? "todo" : "done");
 
   const closeDialog = useCallback(() => setEditing(null), []);
   const onCreated = useCallback((id: string) => setEditing({ taskId: id }), []);
@@ -90,12 +97,22 @@ export function TaskBoard({
 
   /** Mức khẩn cấp của chính công việc */
   const ownUrgency = (t: Task): Urgency | null =>
-    t.status === "done" || !t.due_date ? null : urgencyForDate(t.due_date, TASK_THRESHOLDS).urgency;
+    t.status === "done"
+      ? null
+      : t.status === "overdue"
+        ? "overdue"
+        : !t.due_date
+          ? null
+          : urgencyForDate(t.due_date, TASK_THRESHOLDS).urgency;
   /** Mức khẩn cấp của hạng mục con chưa xong gấp nhất */
   const subUrgency = (t: Task): Urgency | null =>
     t.status === "done"
       ? null
-      : worstUrgency((subsByTask.get(t.id) ?? []).filter((s) => !s.done && s.due_date).map((s) => urgencyForDate(s.due_date!, TASK_THRESHOLDS).urgency));
+      : worstUrgency(
+          (subsByTask.get(t.id) ?? [])
+            .filter((s) => !s.done)
+            .map((s) => (s.status === "overdue" ? "overdue" : s.due_date ? urgencyForDate(s.due_date, TASK_THRESHOLDS).urgency : null)),
+        );
   const urgencyOfTask = (t: Task): Urgency | null => worstUrgency([ownUrgency(t), subUrgency(t)]);
   const matchesDue = (u: Urgency | null) =>
     !!u && (filters.due === "overdue" ? u === "overdue" : filters.due === "urgent" ? u === "overdue" || u === "red" : filters.due === "soon" ? u !== "green" : true);
@@ -106,7 +123,7 @@ export function TaskBoard({
       if (filters.assignee === "mine" && t.assignee !== me.role && t.assignee !== "both") return false;
       if (filters.assignee !== "all" && filters.assignee !== "mine" && t.assignee !== filters.assignee) return false;
       if (filters.status === "open" && t.status === "done") return false;
-      if (filters.status !== "all" && filters.status !== "open" && t.status !== filters.status) return false;
+      if (filters.status !== "all" && filters.status !== "open" && effectiveStatus(t.status, t.due_date) !== filters.status) return false;
       if (filters.category !== "all" && t.category !== filters.category) return false;
       if (filters.due !== "all" && !matchesDue(urgencyOfTask(t))) return false;
       if (q) {
@@ -146,7 +163,7 @@ export function TaskBoard({
         <div>
           <h1 className="heading">Công việc</h1>
           <p className="text-sm text-muted">
-            Đã xong {overall.done}/{overall.total} việc ({overall.percent}%)
+            Hoàn thành {overall.done}/{overall.total} việc ({overall.percent}%)
           </p>
         </div>
         <button className="btn-primary" onClick={() => setEditing({ taskId: null })} disabled={!phases.length}>
@@ -173,7 +190,7 @@ export function TaskBoard({
             onChange={(e) => setFilters({ ...filters, status: e.target.value as Filters["status"] })}>
             <option value="all">Mọi trạng thái</option>
             <option value="open">Chưa xong</option>
-            {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {STATUS_ORDER.map((v) => <option key={v} value={v}>{STATUS_LABELS[v]}</option>)}
           </select>
           <select className="input" value={filters.category} aria-label="Hạng mục"
             onChange={(e) => setFilters({ ...filters, category: e.target.value as Filters["category"] })}>
@@ -261,8 +278,9 @@ export function TaskBoard({
                               )}
                             </span>
                           </button>
+                          <div className="min-w-0 flex-1">
                           <button
-                            className="min-w-0 flex-1 text-left"
+                            className="block w-full text-left"
                             onClick={() => toggleExpand(t.id)}
                             aria-expanded={open}
                             aria-controls={panelId}
@@ -274,7 +292,14 @@ export function TaskBoard({
                               </svg>
                               <span className={`text-sm font-medium ${isDone ? "text-muted line-through" : ""}`}>{t.title}</span>
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
+                          </button>
+                            <div className="mt-1 flex cursor-pointer flex-wrap items-center gap-1.5 pl-5" onClick={() => toggleExpand(t.id)}>
+                              <StatusSelect
+                                status={t.status}
+                                dueDate={t.due_date}
+                                label={`Trạng thái: ${t.title}`}
+                                onChange={(st) => toggle(t, st)}
+                              />
                               <span className="chip bg-paper text-muted">{CATEGORY_LABELS[t.category]}</span>
                               <span className={`chip ${t.assignee === "bride" ? "bg-rose-soft text-rose" : t.assignee === "groom" ? "bg-sky-50 text-sky-700" : "bg-gold-soft text-gold"}`}>
                                 {ASSIGNEE_LABELS[t.assignee]}
@@ -284,7 +309,6 @@ export function TaskBoard({
                                   ☑ {subsDone}/{subs.length}
                                 </span>
                               )}
-                              {t.status === "in_progress" && <span className="chip bg-violet-50 text-violet-700">Đang làm</span>}
                               {!isDone && t.due_date && <DueChip date={t.due_date} showDate />}
                               {!open && nextSub && <DueChip date={nextSub.due_date!} prefix="Mục con:" />}
                               {isDone && t.completed_by && (
@@ -298,7 +322,7 @@ export function TaskBoard({
                                 </span>
                               )}
                             </div>
-                          </button>
+                          </div>
                           {(cost > 0 || t.paid_amount > 0) && (
                             <div className="hidden shrink-0 text-right text-xs min-[400px]:block">
                               <div className="font-medium tabular-nums">{formatVND(cost || t.paid_amount)}</div>
@@ -330,6 +354,7 @@ export function TaskBoard({
                             subtasks={subs}
                             members={members}
                             onToggle={toggleSub}
+                            onStatus={setSubStatus}
                             onCompleteTask={() => toggle(t, "done")}
                           />
                         )}

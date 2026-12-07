@@ -61,3 +61,29 @@ describe("statsByPerson", () => {
     expect(m.grandTotal).toBe(42);
   });
 });
+
+describe("trạng thái", async () => {
+  const { effectiveStatus, countByStatus } = await import("./status");
+  const today = new Date(2026, 11, 7);
+  it("việc chưa xong đã qua hạn tự thành Quá hạn", () => {
+    expect(effectiveStatus("todo", "2026-12-06", today)).toBe("overdue");
+    expect(effectiveStatus("in_progress", "2026-12-06", today)).toBe("overdue");
+    expect(effectiveStatus("in_progress", "2026-12-07", today)).toBe("in_progress");
+    expect(effectiveStatus("done", "2026-12-01", today)).toBe("done");
+    expect(effectiveStatus("overdue", null, today)).toBe("overdue");
+    expect(effectiveStatus("todo", null, today)).toBe("todo");
+  });
+  it("đếm theo trạng thái hiển thị", () => {
+    const c = countByStatus(
+      [
+        { status: "todo", due_date: null },
+        { status: "todo", due_date: "2026-12-01" },
+        { status: "in_progress", due_date: "2026-12-20" },
+        { status: "done", due_date: "2026-12-01" },
+        { status: "overdue", due_date: null },
+      ],
+      today,
+    );
+    expect(c).toEqual({ todo: 1, in_progress: 1, done: 1, overdue: 2, total: 5 });
+  });
+});

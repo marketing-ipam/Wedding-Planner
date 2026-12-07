@@ -71,9 +71,10 @@ export async function saveTask(_: ActionResult, fd: FormData): Promise<ActionRes
 }
 
 export async function setTaskStatus(id: string, status: Status): Promise<ActionResult> {
+  if (!(status in STATUS_LABELS)) return { error: "Trạng thái không hợp lệ." };
   const { supabase } = await getContext();
   const { error } = await supabase.from("tasks").update({ status }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: explainDbError(error.message) };
   return done();
 }
 
@@ -113,7 +114,7 @@ export async function addSubtask(taskId: string, title: string, dueDate: string 
 
 export async function updateSubtask(
   id: string,
-  patch: { title?: string; due_date?: string | null; done?: boolean },
+  patch: { title?: string; due_date?: string | null; status?: Status },
 ): Promise<ActionResult> {
   const { supabase } = await getContext();
   const row: Record<string, unknown> = {};
@@ -122,7 +123,10 @@ export async function updateSubtask(
     row.title = patch.title.trim();
   }
   if (patch.due_date !== undefined) row.due_date = patch.due_date || null;
-  if (patch.done !== undefined) row.done = patch.done;
+  if (patch.status !== undefined) {
+    if (!(patch.status in STATUS_LABELS)) return { error: "Trạng thái không hợp lệ." };
+    row.status = patch.status;
+  }
   const { error } = await supabase.from("subtasks").update(row).eq("id", id);
   if (error) return { error: explainDbError(error.message) };
   return done();

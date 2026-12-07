@@ -24,6 +24,7 @@ Thêm `NEXT_PUBLIC_DEMO_MODE=1` vào `.env.local` rồi `npm run dev`. App dùng
    - `supabase/migrations/0002_payments_attachments.sql` — thanh toán, ảnh đính kèm, bucket Storage riêng tư `attachments`
    - `supabase/migrations/0003_grants.sql` — cấp quyền bảng cho người dùng đã đăng nhập (project Supabase mới không tự cấp; thiếu bước này sẽ gặp lỗi *permission denied*)
    - `supabase/migrations/0004_subtasks.sql` — hạng mục con của công việc (danh sách việc nhỏ, hạn chót riêng)
+   - `supabase/migrations/0005_status.sql` — trạng thái Chưa thực hiện / Đang thực hiện / Hoàn thành / Quá hạn cho công việc và hạng mục con
 3. **Authentication → Sign In / Providers → Email**: nếu không muốn phải xác nhận email khi đăng ký, tắt *Confirm email*.
 4. **Project Settings → API**: chép *Project URL* và *anon public key*.
 

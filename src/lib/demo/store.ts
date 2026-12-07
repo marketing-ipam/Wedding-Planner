@@ -29,7 +29,7 @@ export interface DemoDB {
   subtasks: Row[];
 }
 
-const VERSION = 3;
+const VERSION = 4;
 const FILE = path.join(process.cwd(), ".demo-data.json");
 export const UPLOAD_DIR = path.join(process.cwd(), ".demo-uploads");
 
@@ -150,6 +150,7 @@ function seedDB(): DemoDB {
           wedding_id: weddingId,
           task_id: task.id,
           title,
+          status: done ? "done" : k === 1 ? "in_progress" : "todo",
           done,
           due_date: dueIn == null ? null : inDays(dueIn),
           sort_order: k,

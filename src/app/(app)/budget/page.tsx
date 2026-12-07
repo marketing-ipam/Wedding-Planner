@@ -1,7 +1,8 @@
 import { getContext, getPhasesAndTasks } from "@/lib/data";
 import { formatDate, formatVND } from "@/lib/format";
 import { phaseCategoryMatrix, phasePersonMatrix, statsByPhase, sumMoney } from "@/lib/stats";
-import { CATEGORY_LABELS, PAYER_LABELS, paidByLabel } from "@/lib/types";
+import { CATEGORY_LABELS, PAYER_LABELS, STATUS_LABELS, paidByLabel } from "@/lib/types";
+import { effectiveStatus } from "@/lib/status";
 import { PersonBadge } from "@/components/person-badge";
 import { ExportCsvButton } from "./export-csv";
 
@@ -25,7 +26,7 @@ export default async function BudgetPage() {
     "Thực tế": t.actual_cost,
     "Đã trả": t.paid_amount,
     "Người đã trả": [...new Set(payments.filter((p) => p.task_id === t.id).map((p) => paidByLabel(p.paid_by, members)))].join("; "),
-    "Trạng thái": t.status === "done" ? "Đã xong" : t.status === "in_progress" ? "Đang làm" : "Chưa làm",
+    "Trạng thái": STATUS_LABELS[effectiveStatus(t.status, t.due_date)],
   }));
 
   const paymentRows = payments.map((p) => {

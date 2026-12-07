@@ -16,10 +16,15 @@ export function DeadlineBanner({ tasks, subtasks = [] }: { tasks: Task[]; subtas
   for (const t of tasks) {
     if (t.status === "done") continue;
     openTaskIds.add(t.id);
-    count(t.due_date);
+    if (t.status === "overdue") overdue++;
+    else count(t.due_date);
   }
   // Hạng mục con chưa xong của các công việc chưa xong
-  for (const s of subtasks) if (!s.done && openTaskIds.has(s.task_id)) count(s.due_date);
+  for (const s of subtasks) {
+    if (s.done || !openTaskIds.has(s.task_id)) continue;
+    if (s.status === "overdue") overdue++;
+    else count(s.due_date);
+  }
   if (!overdue && !near) return null;
 
   return (

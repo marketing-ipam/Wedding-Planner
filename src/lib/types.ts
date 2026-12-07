@@ -1,6 +1,6 @@
 export type Role = "bride" | "groom";
 export type Assignee = Role | "both";
-export type Status = "todo" | "in_progress" | "done";
+export type Status = "todo" | "in_progress" | "done" | "overdue";
 export type Payer = "nha_trai" | "nha_gai" | "chung";
 export type Category =
   | "attire"
@@ -78,6 +78,8 @@ export interface Subtask {
   wedding_id: string;
   task_id: string;
   title: string;
+  status: Status;
+  /** = status === "done" (giữ để tương thích) */
   done: boolean;
   due_date: string | null;
   sort_order: number;
@@ -126,7 +128,13 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export const ROLE_LABELS: Record<Role, string> = { bride: "Cô dâu", groom: "Chú rể" };
 export const ASSIGNEE_LABELS: Record<Assignee, string> = { bride: "Cô dâu", groom: "Chú rể", both: "Cả hai" };
-export const STATUS_LABELS: Record<Status, string> = { todo: "Chưa làm", in_progress: "Đang làm", done: "Đã xong" };
+export const STATUS_LABELS: Record<Status, string> = {
+  todo: "Chưa thực hiện",
+  in_progress: "Đang thực hiện",
+  done: "Hoàn thành",
+  overdue: "Quá hạn",
+};
+export const STATUS_ORDER: Status[] = ["todo", "in_progress", "done", "overdue"];
 /** Bên chịu khoản chi (theo phong tục) — khác với người thực tế đã trả tiền (PaidBy). */
 export const PAYER_LABELS: Record<Payer, string> = { nha_trai: "Nhà trai", nha_gai: "Nhà gái", chung: "Chung" };
 

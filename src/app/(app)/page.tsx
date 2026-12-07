@@ -10,12 +10,16 @@ import { Countdown } from "@/components/countdown";
 import { DueChip, UrgencyLegend } from "@/components/due-chip";
 import { PersonBadge } from "@/components/person-badge";
 import { SeedTemplateButton } from "@/components/seed-template-button";
+import { StatusSummary } from "@/components/status-summary";
+import { countByStatus } from "@/lib/status";
 
 export default async function DashboardPage() {
   const { wedding, members } = await getContext();
   const { phases, tasks, payments, subtasks } = await getPhasesAndTasks(wedding.id);
 
   const overall = progress(tasks);
+  const taskStatus = countByStatus(tasks);
+  const subStatus = countByStatus(subtasks);
   const money = sumMoney(tasks);
   const byPhase = statsByPhase(phases, tasks);
   const byCategory = statsByCategory(tasks);
@@ -85,12 +89,14 @@ export default async function DashboardPage() {
           </div>
           <ProgressBar value={overall.percent} className="mt-2 h-2.5" />
           <p className="mt-1 text-xs text-muted">
-            {overall.done}/{overall.total} việc đã xong · {overall.inProgress} đang làm
+            {overall.done}/{overall.total} việc hoàn thành · {taskStatus.in_progress} đang thực hiện{taskStatus.overdue > 0 && ` · ${taskStatus.overdue} quá hạn`}
           </p>
         </div>
       </section>
 
       {phases.length === 0 && <SeedTemplateButton />}
+
+      {tasks.length > 0 && <StatusSummary tasks={taskStatus} subtasks={subStatus} />}
 
       {/* Mốc sự kiện */}
       {milestones.length > 0 && (

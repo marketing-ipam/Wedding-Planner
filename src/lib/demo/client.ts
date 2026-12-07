@@ -44,6 +44,11 @@ function applyTaskTrigger(row: Row, old: Row | null, uid: string | null) {
 
 /** Giống trigger subtasks_before_write */
 function applySubtaskTrigger(row: Row, old: Row | null, uid: string | null) {
+  // Bản cũ chỉ gửi done → suy ra status; luôn giữ done = (status === "done")
+  if (old && row.done !== old.done && row.status === old.status) row.status = row.done ? "done" : "todo";
+  else if (!old && row.done && (row.status ?? "todo") === "todo") row.status = "done";
+  row.status = row.status ?? "todo";
+  row.done = row.status === "done";
   row.updated_at = new Date().toISOString();
   if (row.done && (!old || !old.done)) {
     row.completed_by = uid;
@@ -150,7 +155,7 @@ class Query implements PromiseLike<Result> {
         } else if (this.table === "subtasks") {
           if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");
           const now = new Date().toISOString();
-          row = { id: randomUUID(), done: false, due_date: null, sort_order: 0, created_by: this.uid, created_at: now, ...r };
+          row = { id: randomUUID(), status: "todo", done: false, due_date: null, sort_order: 0, created_by: this.uid, created_at: now, ...r };
           applySubtaskTrigger(row, null, this.uid);
         } else if (this.table === "payments" || this.table === "attachments") {
           if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");

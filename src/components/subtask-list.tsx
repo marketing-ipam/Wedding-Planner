@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { addSubtask, deleteSubtask, updateSubtask } from "@/app/(app)/actions";
 import { DueChip } from "./due-chip";
-import type { Member, Subtask, Task } from "@/lib/types";
+import { StatusSelect } from "./status-select";
+import type { Member, Status, Subtask, Task } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
 /** Danh sách hạng mục con của một công việc: tích xong, hạn chót riêng, thêm/sửa/xoá. */
@@ -13,6 +14,7 @@ export function SubtaskList({
   subtasks,
   members,
   onToggle,
+  onStatus,
   onCompleteTask,
 }: {
   id: string;
@@ -20,6 +22,7 @@ export function SubtaskList({
   subtasks: Subtask[];
   members: Member[];
   onToggle: (s: Subtask) => void;
+  onStatus: (s: Subtask, status: Status) => void;
   onCompleteTask: () => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -92,13 +95,20 @@ export function SubtaskList({
                     )}
                   </span>
                 </button>
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className={`min-w-0 break-words text-sm ${s.done ? "text-muted line-through" : ""}`}>{s.title}</span>
-                  {s.done ? (
-                    s.completed_by && <span className="chip bg-sage-soft text-sage">✓ {nameOf(s.completed_by)}</span>
-                  ) : (
-                    s.due_date && <DueChip date={s.due_date} showDate />
-                  )}
+                <div className="min-w-0 flex-1">
+                  <span className={`block break-words text-sm ${s.done ? "text-muted line-through" : ""}`}>{s.title}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <StatusSelect
+                      size="xs"
+                      status={s.status}
+                      dueDate={s.due_date}
+                      label={`Trạng thái hạng mục: ${s.title}`}
+                      onChange={(st) => onStatus(s, st)}
+                    />
+                    {s.done
+                      ? s.completed_by && <span className="chip bg-sage-soft text-sage">✓ {nameOf(s.completed_by)}</span>
+                      : s.due_date && <DueChip date={s.due_date} showDate />}
+                  </div>
                 </div>
                 <button
                   onClick={() => setEditingId(s.id)}
