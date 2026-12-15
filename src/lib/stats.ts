@@ -1,4 +1,32 @@
-import type { Category, PaidBy, Payer, Payment, Phase, Task } from "./types";
+import type { Category, PaidBy, Payer, Payment, Phase, Subtask, Task } from "./types";
+
+/** Một khoản chi: việc con (hoặc công việc lớn cũ còn chi phí chưa chuyển). */
+export interface CostItem {
+  phase_id: string;
+  category: Category;
+  payer: Payer;
+  estimated_cost: number;
+  actual_cost: number;
+  paid_amount: number;
+}
+
+/**
+ * Các khoản chi để thống kê. Chi phí nằm ở việc con (migration 0006); công việc lớn chỉ còn
+ * phần chưa chuyển (thường = 0). Số đã trả của công việc lớn chỉ tính thanh toán chưa gắn việc con
+ * để không cộng hai lần.
+ */
+export function costItems(tasks: Task[], subtasks: Subtask[], payments: Payment[] = []): (CostItem & { id: string; title: string })[] {
+  const phaseOf = new Map(tasks.map((t) => [t.id, t.phase_id]));
+  const subItems = subtasks
+    .filter((s) => phaseOf.has(s.task_id))
+    .map((s) => ({ ...s, phase_id: phaseOf.get(s.task_id)! }));
+  const legacyPaid = new Map<string, number>();
+  for (const p of payments) if (!p.subtask_id) legacyPaid.set(p.task_id, (legacyPaid.get(p.task_id) ?? 0) + p.amount);
+  const taskItems = tasks
+    .map((t) => ({ ...t, paid_amount: legacyPaid.get(t.id) ?? 0 }))
+    .filter((t) => t.estimated_cost > 0 || t.actual_cost > 0 || t.paid_amount > 0);
+  return [...taskItems, ...subItems];
+}
 import { CATEGORIES, PAID_BY_ORDER } from "./types";
 
 export interface Money {
@@ -27,11 +55,11 @@ export interface PhaseStats extends Money, Progress {
 const emptyMoney = (): Money => ({ estimated: 0, actual: 0, paid: 0, planned: 0, variance: 0, remaining: 0 });
 
 /** Chi phí dùng để tính "còn phải trả": ưu tiên thực tế, chưa có thì dùng dự kiến. */
-export function effectiveCost(t: Pick<Task, "estimated_cost" | "actual_cost">): number {
+export function effectiveCost(t: Pick<CostItem, "estimated_cost" | "actual_cost">): number {
   return t.actual_cost > 0 ? t.actual_cost : t.estimated_cost;
 }
 
-export function sumMoney(tasks: Task[]): Money {
+export function sumMoney(tasks: Pick<CostItem, "estimated_cost" | "actual_cost" | "paid_amount">[]): Money {
   const m = emptyMoney();
   for (const t of tasks) {
     m.estimated += t.estimated_cost;
@@ -44,30 +72,31 @@ export function sumMoney(tasks: Task[]): Money {
   return m;
 }
 
-export function progress(tasks: Task[]): Progress {
+export function progress(tasks: Pick<Task, "status">[]): Progress {
   const total = tasks.length;
   const done = tasks.filter((t) => t.status === "done").length;
   const inProgress = tasks.filter((t) => t.status === "in_progress").length;
   return { total, done, inProgress, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
-export function statsByPhase(phases: Phase[], tasks: Task[]): PhaseStats[] {
+/** Tiến độ theo công việc lớn, tiền theo các khoản chi (mặc định: chính các công việc). */
+export function statsByPhase(phases: Phase[], tasks: Task[], items: CostItem[] = tasks): PhaseStats[] {
   return [...phases]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((phase) => {
       const ts = tasks.filter((t) => t.phase_id === phase.id);
-      return { phase, ...sumMoney(ts), ...progress(ts) };
+      return { phase, ...sumMoney(items.filter((i) => i.phase_id === phase.id)), ...progress(ts) };
     });
 }
 
-export function statsByCategory(tasks: Task[]): ({ category: Category } & Money)[] {
+export function statsByCategory(tasks: CostItem[]): ({ category: Category } & Money)[] {
   return CATEGORIES.map((category) => ({
     category,
     ...sumMoney(tasks.filter((t) => t.category === category)),
   })).filter((r) => r.estimated || r.actual || r.paid);
 }
 
-export function statsByPayer(tasks: Task[]): ({ payer: Payer } & Money)[] {
+export function statsByPayer(tasks: CostItem[]): ({ payer: Payer } & Money)[] {
   return (["nha_trai", "nha_gai", "chung"] as Payer[]).map((payer) => ({
     payer,
     ...sumMoney(tasks.filter((t) => t.payer === payer)),
@@ -105,7 +134,7 @@ export function phasePersonMatrix(phases: Phase[], tasks: Task[], payments: Paym
 }
 
 /** Ma trận giai đoạn × hạng mục (chi phí thực tế nếu có, không thì dự kiến) */
-export function phaseCategoryMatrix(phases: Phase[], tasks: Task[]) {
+export function phaseCategoryMatrix(phases: Phase[], tasks: CostItem[]) {
   const cats = CATEGORIES.filter((c) => tasks.some((t) => t.category === c && effectiveCost(t) > 0));
   const rows = [...phases]
     .sort((a, b) => a.sort_order - b.sort_order)

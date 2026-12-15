@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient, DEMO_MODE } from "./supabase/server";
 import { explainDbError } from "./seed";
+import { applyDerivedStatus } from "./status";
 import type { Attachment, Member, Payment, Phase, Subtask, Task, Wedding } from "./types";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -65,7 +66,7 @@ const loadBundle = cache(async (): Promise<{ supabase: Client; uid: string; bund
       wedding,
       members: members ?? [],
       phases: (phases ?? []).sort(byOrder),
-      tasks: (tasks ?? []).sort(byOrder),
+      tasks: applyDerivedStatus((tasks ?? []).sort(byOrder), subtasks ?? []),
       payments: (payments ?? []).sort((a, b) => a.paid_at.localeCompare(b.paid_at) || a.created_at.localeCompare(b.created_at)),
       attachments: (attachments ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at)),
       subtasks: (subtasks ?? []).sort(byOrder),
@@ -94,7 +95,7 @@ async function loadBundleDemo(supabase: Client, uid: string): Promise<Bundle> {
     wedding,
     members: members ?? [],
     phases: phases ?? [],
-    tasks: tasks ?? [],
+    tasks: applyDerivedStatus(tasks ?? [], subtasks ?? []),
     payments: payments ?? [],
     attachments: attachments ?? [],
     subtasks: subtasks ?? [],

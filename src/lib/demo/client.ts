@@ -62,15 +62,32 @@ function applySubtaskTrigger(row: Row, old: Row | null, uid: string | null) {
   }
 }
 
-/** Giống trigger payments_sync_paid: tasks.paid_amount = tổng các lần thanh toán */
-function syncPaid(db: DemoDB, taskId: unknown) {
+/** Giống trigger payments_sync_paid: paid_amount = tổng các lần thanh toán (công việc và việc con) */
+function syncPaid(db: DemoDB, taskId: unknown, subtaskId?: unknown) {
   const task = db.tasks.find((t) => t.id === taskId);
   if (task) task.paid_amount = db.payments.filter((p) => p.task_id === taskId).reduce((s, p) => s + (p.amount as number), 0);
+  if (subtaskId) {
+    const sub = db.subtasks.find((x) => x.id === subtaskId);
+    if (sub) sub.paid_amount = db.payments.filter((p) => p.subtask_id === subtaskId).reduce((s, p) => s + (p.amount as number), 0);
+  }
 }
+
+/** Giá trị mặc định của các cột chi tiết ở việc con (migration 0006) */
+export const SUBTASK_DEFAULTS = {
+  category: "other",
+  assignee: "both",
+  notes: null,
+  vendor: null,
+  estimated_cost: 0,
+  actual_cost: 0,
+  paid_amount: 0,
+  payer: "chung",
+};
 
 class Query implements PromiseLike<Result> {
   private op: "select" | "insert" | "update" | "delete" = "select";
   private filters: [string, unknown][] = [];
+  private inFilters: [string, unknown[]][] = [];
   private orders: [string, boolean][] = [];
   private max: number | null = null;
   private payload: Row | Row[] | null = null;
@@ -104,6 +121,10 @@ class Query implements PromiseLike<Result> {
     this.filters.push([col, val]);
     return this;
   }
+  in(col: string, vals: unknown[]) {
+    this.inFilters.push([col, vals]);
+    return this;
+  }
   order(col: string, opts?: { ascending?: boolean }) {
     this.orders.push([col, opts?.ascending !== false]);
     return this;
@@ -131,7 +152,7 @@ class Query implements PromiseLike<Result> {
   }
 
   private matches(row: Row) {
-    return this.filters.every(([c, v]) => row[c] === v);
+    return this.filters.every(([c, v]) => row[c] === v) && this.inFilters.every(([c, vs]) => vs.includes(row[c]));
   }
 
   private run(): Result {
@@ -155,11 +176,12 @@ class Query implements PromiseLike<Result> {
         } else if (this.table === "subtasks") {
           if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");
           const now = new Date().toISOString();
-          row = { id: randomUUID(), status: "todo", done: false, due_date: null, sort_order: 0, created_by: this.uid, created_at: now, ...r };
+          row = { id: randomUUID(), status: "todo", done: false, due_date: null, sort_order: 0, ...SUBTASK_DEFAULTS, created_by: this.uid, updated_by: this.uid, created_at: now, ...r };
           applySubtaskTrigger(row, null, this.uid);
         } else if (this.table === "payments" || this.table === "attachments") {
           if (!db.tasks.some((t) => t.id === r.task_id && t.wedding_id === r.wedding_id)) return err("Công việc không thuộc đám cưới này");
           if (this.table === "payments" && !((r.amount as number) > 0)) return err("Số tiền phải lớn hơn 0");
+          if (r.subtask_id && !db.subtasks.some((x) => x.id === r.subtask_id && x.task_id === r.task_id)) return err("Việc con không thuộc công việc này");
           const by = this.table === "payments" ? { created_by: this.uid } : { uploaded_by: this.uid };
           row = { id: randomUUID(), created_at: new Date().toISOString(), ...by, ...r };
         } else {
@@ -168,7 +190,7 @@ class Query implements PromiseLike<Result> {
         created.push(row);
       }
       rows.push(...created);
-      if (this.table === "payments") created.forEach((p) => syncPaid(db, p.task_id));
+      if (this.table === "payments") created.forEach((p) => syncPaid(db, p.task_id, p.subtask_id));
       saveDB(db);
       return this.finish(this.returning ? created : null);
     }
@@ -180,10 +202,13 @@ class Query implements PromiseLike<Result> {
         const old = { ...r };
         Object.assign(r, this.payload);
         if (this.table === "tasks") applyTaskTrigger(r, old, this.uid);
-        if (this.table === "subtasks") applySubtaskTrigger(r, old, this.uid);
+        if (this.table === "subtasks") {
+          applySubtaskTrigger(r, old, this.uid);
+          r.updated_by = this.uid;
+        }
         if (this.table === "payments") {
-          syncPaid(db, old.task_id);
-          syncPaid(db, r.task_id);
+          syncPaid(db, old.task_id, old.subtask_id);
+          syncPaid(db, r.task_id, r.subtask_id);
         }
       }
       saveDB(db);
@@ -202,7 +227,13 @@ class Query implements PromiseLike<Result> {
         db.attachments = db.attachments.filter((a) => !ids.has(a.task_id as string));
         db.subtasks = db.subtasks.filter((x) => !ids.has(x.task_id as string));
       }
-      if (this.table === "payments") target.forEach((p) => syncPaid(db, p.task_id));
+      if (this.table === "subtasks") {
+        const ids = new Set(target.map((x) => x.id));
+        db.payments = db.payments.filter((p) => !ids.has(p.subtask_id as string));
+        db.attachments = db.attachments.filter((a) => !ids.has(a.subtask_id as string));
+        target.forEach((x) => syncPaid(db, x.task_id));
+      }
+      if (this.table === "payments") target.forEach((p) => syncPaid(db, p.task_id, p.subtask_id));
       saveDB(db);
       return this.finish(null);
     }

@@ -57,3 +57,45 @@ export function countByStatus(items: { status: Status; due_date: string | null }
 }
 
 export { STATUS_ORDER };
+
+/**
+ * Trạng thái của công việc lớn khi có việc con:
+ * - tất cả việc con hoàn thành → Hoàn thành
+ * - có việc con quá hạn, hoặc công việc lớn đã qua hạn chót mà chưa xong → Quá hạn
+ * - có việc con đang thực hiện hoặc đã xong một phần → Đang thực hiện
+ * - còn lại → Chưa thực hiện
+ * Công việc chưa có việc con giữ trạng thái chọn tay.
+ */
+export function deriveTaskStatus(
+  task: { status: Status; due_date: string | null },
+  subs: { status: Status; due_date: string | null }[],
+  today: Date = new Date(),
+): Status {
+  if (!subs.length) return task.status;
+  const states = subs.map((s) => effectiveStatus(s.status, s.due_date, today));
+  if (states.every((s) => s === "done")) return "done";
+  if (states.includes("overdue")) return "overdue";
+  if (task.due_date && daysUntil(task.due_date, today) < 0) return "overdue";
+  if (states.some((s) => s === "in_progress" || s === "done")) return "in_progress";
+  return "todo";
+}
+
+/** Gán trạng thái tự tính (và người/lúc hoàn thành) cho các công việc có việc con. */
+export function applyDerivedStatus<
+  T extends { id: string; status: Status; due_date: string | null; completed_by: string | null; completed_at: string | null },
+>(
+  tasks: T[],
+  subtasks: { task_id: string; status: Status; due_date: string | null; completed_by: string | null; completed_at: string | null }[],
+  today: Date = new Date(),
+): T[] {
+  const byTask = new Map<string, typeof subtasks>();
+  for (const s of subtasks) byTask.set(s.task_id, [...(byTask.get(s.task_id) ?? []), s]);
+  return tasks.map((t) => {
+    const subs = byTask.get(t.id);
+    if (!subs?.length) return t;
+    const status = deriveTaskStatus(t, subs, today);
+    if (status !== "done") return { ...t, status, completed_by: null, completed_at: null };
+    const last = [...subs].sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""))[0];
+    return { ...t, status, completed_by: last.completed_by, completed_at: last.completed_at };
+  });
+}

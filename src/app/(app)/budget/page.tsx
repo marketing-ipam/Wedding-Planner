@@ -1,33 +1,47 @@
 import { getContext, getPhasesAndTasks } from "@/lib/data";
 import { formatDate, formatVND } from "@/lib/format";
-import { phaseCategoryMatrix, phasePersonMatrix, statsByPhase, sumMoney } from "@/lib/stats";
-import { CATEGORY_LABELS, PAYER_LABELS, STATUS_LABELS, paidByLabel } from "@/lib/types";
+import { costItems, phaseCategoryMatrix, phasePersonMatrix, statsByPhase, sumMoney } from "@/lib/stats";
+import { ASSIGNEE_LABELS, CATEGORY_LABELS, PAYER_LABELS, STATUS_LABELS, paidByLabel } from "@/lib/types";
 import { effectiveStatus } from "@/lib/status";
 import { PersonBadge } from "@/components/person-badge";
 import { ExportCsvButton } from "./export-csv";
 
 export default async function BudgetPage() {
   const { wedding, members } = await getContext();
-  const { phases, tasks, payments } = await getPhasesAndTasks(wedding.id);
-  const byPhase = statsByPhase(phases, tasks);
-  const total = sumMoney(tasks);
-  const matrix = phaseCategoryMatrix(phases, tasks);
+  const { phases, tasks, payments, subtasks } = await getPhasesAndTasks(wedding.id);
+  // Chi phí nằm ở việc con
+  const items = costItems(tasks, subtasks, payments);
+  const byPhase = statsByPhase(phases, tasks, items);
+  const total = sumMoney(items);
+  const matrix = phaseCategoryMatrix(phases, items);
   const personMatrix = phasePersonMatrix(phases, tasks, payments);
   const phaseName = new Map(phases.map((p) => [p.id, p.name]));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const subById = new Map(subtasks.map((s) => [s.id, s]));
 
-  const csvRows = tasks.map((t) => ({
-    "Giai đoạn": phaseName.get(t.phase_id) ?? "",
-    "Công việc": t.title,
-    "Hạng mục": CATEGORY_LABELS[t.category],
-    "Bên chịu chi phí": PAYER_LABELS[t.payer],
-    "Nhà cung cấp": t.vendor ?? "",
-    "Dự kiến": t.estimated_cost,
-    "Thực tế": t.actual_cost,
-    "Đã trả": t.paid_amount,
-    "Người đã trả": [...new Set(payments.filter((p) => p.task_id === t.id).map((p) => paidByLabel(p.paid_by, members)))].join("; "),
-    "Trạng thái": STATUS_LABELS[effectiveStatus(t.status, t.due_date)],
-  }));
+  // Mỗi dòng một việc con (kèm công việc lớn chứa nó); công việc chưa có việc con vẫn có một dòng
+  const withSubs = new Set(subtasks.map((s) => s.task_id));
+  const csvRows = [
+    ...subtasks.map((s) => ({ t: taskById.get(s.task_id), s })),
+    ...tasks.filter((t) => !withSubs.has(t.id)).map((t) => ({ t, s: null })),
+  ]
+    .filter((r) => r.t)
+    .map(({ t, s }) => ({
+      "Giai đoạn": phaseName.get(t!.phase_id) ?? "",
+      "Công việc": t!.title,
+      "Việc con": s?.title ?? "",
+      "Hạng mục": CATEGORY_LABELS[(s ?? t!).category],
+      "Người phụ trách": ASSIGNEE_LABELS[(s ?? t!).assignee],
+      "Bên chịu chi phí": PAYER_LABELS[(s ?? t!).payer],
+      "Nhà cung cấp": (s ?? t!).vendor ?? "",
+      "Dự kiến": (s ?? t!).estimated_cost,
+      "Thực tế": (s ?? t!).actual_cost,
+      "Đã trả": s ? s.paid_amount : 0,
+      "Người đã trả": [...new Set(payments.filter((p) => (s ? p.subtask_id === s.id : p.task_id === t!.id && !p.subtask_id)).map((p) => paidByLabel(p.paid_by, members)))].join("; "),
+      "Trạng thái": STATUS_LABELS[effectiveStatus((s ?? t!).status, (s ?? t!).due_date)],
+      "Hạn chót": formatDate((s ?? t!).due_date),
+      "Ghi chú": (s ?? t!).notes ?? "",
+    }));
 
   const paymentRows = payments.map((p) => {
     const t = taskById.get(p.task_id);
@@ -36,6 +50,7 @@ export default async function BudgetPage() {
       "Người trả": paidByLabel(p.paid_by, members),
       "Số tiền": p.amount,
       "Công việc": t?.title ?? "",
+      "Việc con": p.subtask_id ? subById.get(p.subtask_id)?.title ?? "" : "",
       "Giai đoạn": t ? phaseName.get(t.phase_id) ?? "" : "",
       "Ghi chú": p.note ?? "",
     };
@@ -163,7 +178,7 @@ export default async function BudgetPage() {
                 <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <PersonBadge paidBy={p.paid_by} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{t?.title ?? "—"}</div>
+                    <div className="truncate font-medium">{(p.subtask_id && subById.get(p.subtask_id)?.title) || t?.title || "—"}</div>
                     <div className="truncate text-xs text-muted">
                       {paidByLabel(p.paid_by, members)} · {formatDate(p.paid_at)}
                       {t && ` · ${phaseName.get(t.phase_id)}`}

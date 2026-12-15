@@ -29,7 +29,7 @@ export interface DemoDB {
   subtasks: Row[];
 }
 
-const VERSION = 4;
+const VERSION = 5;
 const FILE = path.join(process.cwd(), ".demo-data.json");
 export const UPLOAD_DIR = path.join(process.cwd(), ".demo-uploads");
 
@@ -176,6 +176,7 @@ function seedDB(): DemoDB {
       }
     });
   });
+  moveDetailsToSubtasks(db);
   return db;
 }
 
@@ -219,3 +220,56 @@ const SAMPLE = (): Record<string, Sample> => ({
   "Gửi thiệp mời": { due_date: inDays(80) },
   "Tuần trăng mật": { estimated_cost: 40_000_000 },
 });
+
+/** Giống migration 0006: chuyển chi phí, ghi chú, nhà cung cấp, thanh toán, ảnh từ công việc lớn xuống việc con. */
+function moveDetailsToSubtasks(db: DemoDB) {
+  const taskById = new Map(db.tasks.map((t) => [t.id, t]));
+  for (const s of db.subtasks) {
+    const t = taskById.get(s.task_id as string);
+    Object.assign(s, {
+      category: t?.category ?? "other",
+      assignee: t?.assignee ?? "both",
+      payer: t?.payer ?? "chung",
+      notes: null,
+      vendor: null,
+      estimated_cost: 0,
+      actual_cost: 0,
+      paid_amount: 0,
+      updated_by: s.created_by,
+    });
+  }
+  for (const t of db.tasks) {
+    const payments = db.payments.filter((p) => p.task_id === t.id);
+    const hasDetails =
+      (t.estimated_cost as number) > 0 || (t.actual_cost as number) > 0 || payments.length > 0 || !!t.notes || !!t.vendor;
+    if (!hasDetails) continue;
+    const sub: Row = {
+      id: randomUUID(),
+      wedding_id: t.wedding_id,
+      task_id: t.id,
+      title: t.title,
+      status: t.status,
+      done: t.status === "done",
+      due_date: t.due_date,
+      sort_order: -1,
+      completed_by: t.completed_by,
+      completed_at: t.completed_at,
+      created_by: t.created_by,
+      updated_by: t.updated_by,
+      created_at: t.created_at,
+      updated_at: t.updated_at,
+      category: t.category,
+      assignee: t.assignee,
+      notes: t.notes,
+      vendor: t.vendor,
+      estimated_cost: t.estimated_cost,
+      actual_cost: t.actual_cost,
+      paid_amount: payments.reduce((s, p) => s + (p.amount as number), 0),
+      payer: t.payer,
+    };
+    db.subtasks.push(sub);
+    payments.forEach((p) => (p.subtask_id = sub.id));
+    Object.assign(t, { estimated_cost: 0, actual_cost: 0, notes: null, vendor: null });
+  }
+  for (const p of db.payments) p.subtask_id = p.subtask_id ?? null;
+}

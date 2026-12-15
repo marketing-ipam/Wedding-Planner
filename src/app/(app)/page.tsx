@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getContext, getPhasesAndTasks } from "@/lib/data";
 import { daysUntil, formatDate, formatVND } from "@/lib/format";
-import { effectiveCost, progress, statsByCategory, statsByPayer, statsByPerson, statsByPhase, sumMoney } from "@/lib/stats";
+import { costItems, effectiveCost, progress, statsByCategory, statsByPayer, statsByPerson, statsByPhase, sumMoney } from "@/lib/stats";
 import { ASSIGNEE_LABELS, CATEGORY_LABELS, PAYER_LABELS, paidByLabel } from "@/lib/types";
 import { MILESTONE_THRESHOLDS, URGENCY_STYLES, urgencyOf } from "@/lib/deadline";
 import { ProgressBar } from "@/components/progress-bar";
@@ -20,10 +20,12 @@ export default async function DashboardPage() {
   const overall = progress(tasks);
   const taskStatus = countByStatus(tasks);
   const subStatus = countByStatus(subtasks);
-  const money = sumMoney(tasks);
-  const byPhase = statsByPhase(phases, tasks);
-  const byCategory = statsByCategory(tasks);
-  const byPayer = statsByPayer(tasks);
+  // Chi phí nằm ở việc con (công việc lớn chỉ còn phần chưa chuyển, thường = 0)
+  const items = costItems(tasks, subtasks, payments);
+  const money = sumMoney(items);
+  const byPhase = statsByPhase(phases, tasks, items);
+  const byCategory = statsByCategory(items);
+  const byPayer = statsByPayer(items);
   const byPerson = statsByPerson(payments);
   const totalPaidByPeople = byPerson.reduce((s, p) => s + p.amount, 0);
   const days = wedding.wedding_date ? daysUntil(wedding.wedding_date) : null;
@@ -236,7 +238,7 @@ export default async function DashboardPage() {
             <CategoryCostChart
               data={byCategory.map((c) => ({
                 name: CATEGORY_LABELS[c.category],
-                value: tasks.filter((t) => t.category === c.category).reduce((s, t) => s + effectiveCost(t), 0),
+                value: items.filter((t) => t.category === c.category).reduce((s, t) => s + effectiveCost(t), 0),
               }))}
             />
           ) : (

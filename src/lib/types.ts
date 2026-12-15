@@ -66,6 +66,7 @@ export interface Payment {
   id: string;
   wedding_id: string;
   task_id: string;
+  subtask_id: string | null;
   amount: number;
   paid_by: PaidBy;
   paid_at: string;
@@ -86,12 +87,24 @@ export interface Subtask {
   completed_by: string | null;
   completed_at: string | null;
   created_at: string;
+  updated_at?: string;
+  updated_by?: string | null;
+  // Thông tin chi tiết (chuyển từ công việc lớn xuống, migration 0006)
+  category: Category;
+  assignee: Assignee;
+  notes: string | null;
+  vendor: string | null;
+  estimated_cost: number;
+  actual_cost: number;
+  paid_amount: number;
+  payer: Payer;
 }
 
 export interface Attachment {
   id: string;
   wedding_id: string;
   task_id: string;
+  subtask_id: string | null;
   kind: AttachmentKind;
   storage_path: string;
   file_name: string | null;
