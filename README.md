@@ -26,6 +26,7 @@ Thêm `NEXT_PUBLIC_DEMO_MODE=1` vào `.env.local` rồi `npm run dev`. App dùng
    - `supabase/migrations/0004_subtasks.sql` — hạng mục con của công việc (danh sách việc nhỏ, hạn chót riêng)
    - `supabase/migrations/0005_status.sql` — trạng thái Chưa thực hiện / Đang thực hiện / Hoàn thành / Quá hạn cho công việc và hạng mục con
    - `supabase/migrations/0006_subtask_details.sql` — chi phí, thanh toán, ảnh, ghi chú chuyển xuống việc con; công việc lớn chỉ còn tên, người thực hiện, hạn chót
+   - `supabase/migrations/0007_scripts.sql` — kịch bản chương trình (timeline) cho từng dịp
 3. **Authentication → Sign In / Providers → Email**: nếu không muốn phải xác nhận email khi đăng ký, tắt *Confirm email*.
 4. **Project Settings → API**: chép *Project URL* và *anon public key*.
 

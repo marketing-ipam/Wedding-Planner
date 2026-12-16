@@ -12,8 +12,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-dvh pb-20 sm:pb-8">
-      <DeadlineBanner tasks={tasks} subtasks={subtasks} />
-      <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur">
+      <div className="print:hidden"><DeadlineBanner tasks={tasks} subtasks={subtasks} /></div>
+      <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="min-w-0">
             <div className="truncate font-display text-lg font-semibold">{wedding.name}</div>

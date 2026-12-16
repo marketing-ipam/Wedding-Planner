@@ -13,7 +13,7 @@ export const SAFE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|jpe
 
 export const DEMO_COOKIE = "demo_uid";
 
-type Table = "weddings" | "members" | "phases" | "tasks" | "payments" | "attachments" | "subtasks";
+type Table = "weddings" | "members" | "phases" | "tasks" | "payments" | "attachments" | "subtasks" | "events" | "event_sections" | "event_items";
 type Result = { data: unknown; error: { message: string } | null; count?: number | null };
 type CookieJar = { get(name: string): { value: string } | undefined; set(name: string, value: string, opts?: object): void; delete(name: string): void };
 
@@ -184,6 +184,11 @@ class Query implements PromiseLike<Result> {
           if (r.subtask_id && !db.subtasks.some((x) => x.id === r.subtask_id && x.task_id === r.task_id)) return err("Việc con không thuộc công việc này");
           const by = this.table === "payments" ? { created_by: this.uid } : { uploaded_by: this.uid };
           row = { id: randomUUID(), created_at: new Date().toISOString(), ...by, ...r };
+        } else if (this.table === "events" || this.table === "event_sections" || this.table === "event_items") {
+          if (this.table === "event_sections" && !db.events.some((e) => e.id === r.event_id && e.wedding_id === r.wedding_id)) return err("Dịp không thuộc đám cưới này");
+          if (this.table === "event_items" && !db.event_sections.some((x) => x.id === r.section_id && x.event_id === r.event_id)) return err("Phần không thuộc dịp này");
+          const extra = this.table === "events" ? { phase_id: null, event_date: null, location: null, notes: null } : this.table === "event_items" ? { start_time: null, end_time: null, description: null, person: null } : {};
+          row = { id: randomUUID(), sort_order: 0, created_at: new Date().toISOString(), ...extra, ...r };
         } else {
           row = { id: randomUUID(), target_date: null, sort_order: 0, created_at: new Date().toISOString(), ...r };
         }
@@ -226,6 +231,15 @@ class Query implements PromiseLike<Result> {
         db.payments = db.payments.filter((p) => !ids.has(p.task_id as string));
         db.attachments = db.attachments.filter((a) => !ids.has(a.task_id as string));
         db.subtasks = db.subtasks.filter((x) => !ids.has(x.task_id as string));
+      }
+      if (this.table === "events") {
+        const ids = new Set(target.map((x) => x.id));
+        db.event_sections = db.event_sections.filter((x) => !ids.has(x.event_id as string));
+        db.event_items = db.event_items.filter((x) => !ids.has(x.event_id as string));
+      }
+      if (this.table === "event_sections") {
+        const ids = new Set(target.map((x) => x.id));
+        db.event_items = db.event_items.filter((x) => !ids.has(x.section_id as string));
       }
       if (this.table === "subtasks") {
         const ids = new Set(target.map((x) => x.id));

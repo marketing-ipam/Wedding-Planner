@@ -3,6 +3,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { WEDDING_TEMPLATE } from "../templates";
 import type { PaidBy } from "../types";
+import { SCRIPT_TEMPLATES } from "../script-templates";
+import { addMinutes } from "../script-time";
 
 /**
  * CHẾ ĐỘ DEMO — chỉ dùng khi NEXT_PUBLIC_DEMO_MODE=1 để thử giao diện mà không cần Supabase.
@@ -27,9 +29,12 @@ export interface DemoDB {
   payments: Row[];
   attachments: Row[];
   subtasks: Row[];
+  events: Row[];
+  event_sections: Row[];
+  event_items: Row[];
 }
 
-const VERSION = 5;
+const VERSION = 6;
 const FILE = path.join(process.cwd(), ".demo-data.json");
 export const UPLOAD_DIR = path.join(process.cwd(), ".demo-uploads");
 
@@ -115,6 +120,9 @@ function seedDB(): DemoDB {
     payments: [],
     attachments: [],
     subtasks: [],
+    events: [],
+    event_sections: [],
+    event_items: [],
   };
 
   // Mốc: Chuẩn bị chung, Dạm ngõ (sắp tới), Ăn hỏi, Vu quy, Thành hôn, Tiệc cưới, Sau cưới
@@ -177,6 +185,7 @@ function seedDB(): DemoDB {
     });
   });
   moveDetailsToSubtasks(db);
+  seedScript(db, weddingId, db.phases[1]?.id as string | undefined, phaseDates[1]);
   return db;
 }
 
@@ -272,4 +281,28 @@ function moveDetailsToSubtasks(db: DemoDB) {
     Object.assign(t, { estimated_cost: 0, actual_cost: 0, notes: null, vendor: null });
   }
   for (const p of db.payments) p.subtask_id = p.subtask_id ?? null;
+}
+
+/** Kịch bản mẫu cho dịp Dạm ngõ để trang Kịch bản có nội dung. */
+function seedScript(db: DemoDB, weddingId: string, phaseId: string | undefined, date: string | undefined) {
+  const tpl = SCRIPT_TEMPLATES[0];
+  const t = new Date().toISOString();
+  const eventId = randomUUID();
+  db.events.push({
+    id: eventId, wedding_id: weddingId, phase_id: phaseId ?? null, name: tpl.name, event_date: date ?? null,
+    location: "Nhà gái", notes: null, sort_order: 0, created_at: t,
+  });
+  let cursor = tpl.start;
+  tpl.sections.forEach((sec, si) => {
+    const sectionId = randomUUID();
+    db.event_sections.push({ id: sectionId, wedding_id: weddingId, event_id: eventId, title: sec.title, sort_order: si, created_at: t });
+    sec.steps.forEach(([min, title, desc], i) => {
+      const end = addMinutes(cursor, min);
+      db.event_items.push({
+        id: randomUUID(), wedding_id: weddingId, event_id: eventId, section_id: sectionId,
+        start_time: cursor, end_time: end, title, description: desc || null, person: null, sort_order: i, created_at: t,
+      });
+      cursor = end;
+    });
+  });
 }

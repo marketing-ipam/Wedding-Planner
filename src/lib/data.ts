@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createClient, DEMO_MODE } from "./supabase/server";
 import { explainDbError } from "./seed";
 import { applyDerivedStatus } from "./status";
-import type { Attachment, Member, Payment, Phase, Subtask, Task, Wedding } from "./types";
+import type { Attachment, Member, Payment, Phase, ScriptEvent, ScriptItem, ScriptSection, Subtask, Task, Wedding } from "./types";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -113,4 +113,37 @@ export const getPhasesAndTasks = cache(async (weddingId: string) => {
   void weddingId; // dữ liệu đã được tải cùng getContext
   const { bundle } = await loadBundle();
   return { phases: bundle.phases, tasks: bundle.tasks, payments: bundle.payments, attachments: bundle.attachments, subtasks: bundle.subtasks };
+});
+
+/** Kịch bản chương trình: các dịp, phần và bước (chỉ tải ở trang Kịch bản). */
+export const getScripts = cache(async () => {
+  const { supabase, wedding } = await getContext();
+  const sortBy = <T extends { sort_order: number; created_at: string }>(a: T, b: T) =>
+    a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at);
+  if (DEMO_MODE) {
+    const [{ data: events }, { data: sections }, { data: items }] = await Promise.all([
+      supabase.from("events").select("*").eq("wedding_id", wedding.id).returns<ScriptEvent[]>(),
+      supabase.from("event_sections").select("*").eq("wedding_id", wedding.id).returns<ScriptSection[]>(),
+      supabase.from("event_items").select("*").eq("wedding_id", wedding.id).returns<ScriptItem[]>(),
+    ]);
+    return { events: (events ?? []).sort(sortBy), sections: (sections ?? []).sort(sortBy), items: (items ?? []).sort(sortBy) };
+  }
+  const { data, error } = await supabase
+    .from("events")
+    .select("*, event_sections(*), event_items(*)")
+    .eq("wedding_id", wedding.id);
+  if (error) throw new Error(explainDbError(error.message));
+  const rows = (data ?? []) as (ScriptEvent & { event_sections: ScriptSection[]; event_items: ScriptItem[] })[];
+  return {
+    events: rows
+      .map((r) => {
+        const e: Partial<typeof r> = { ...r };
+        delete e.event_sections;
+        delete e.event_items;
+        return e as ScriptEvent;
+      })
+      .sort(sortBy),
+    sections: rows.flatMap((r) => r.event_sections ?? []).sort(sortBy),
+    items: rows.flatMap((r) => r.event_items ?? []).sort(sortBy),
+  };
 });

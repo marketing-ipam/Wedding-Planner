@@ -152,3 +152,41 @@ export const STATUS_ORDER: Status[] = ["todo", "in_progress", "done", "overdue"]
 export const PAYER_LABELS: Record<Payer, string> = { nha_trai: "Nhà trai", nha_gai: "Nhà gái", chung: "Chung" };
 
 export const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
+
+// ---------- Kịch bản chương trình (migration 0007) ----------
+
+export interface ScriptEvent {
+  id: string;
+  wedding_id: string;
+  phase_id: string | null;
+  name: string;
+  event_date: string | null;
+  location: string | null;
+  notes: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ScriptSection {
+  id: string;
+  wedding_id: string;
+  event_id: string;
+  title: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ScriptItem {
+  id: string;
+  wedding_id: string;
+  event_id: string;
+  section_id: string;
+  /** 'HH:MM' */
+  start_time: string | null;
+  end_time: string | null;
+  title: string;
+  description: string | null;
+  person: string | null;
+  sort_order: number;
+  created_at: string;
+}
