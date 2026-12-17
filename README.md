@@ -55,7 +55,12 @@ npm run dev                  # http://localhost:3000
 | `npm run dev` | Chạy môi trường phát triển |
 | `npm run build` | Build production |
 | `npm test` | Unit test phần thống kê |
+| `npm run test:e2e` | Test E2E (Playwright, chế độ demo): đăng ký, mời người kia, thêm việc, ghi thanh toán |
 | `npm run lint` | Kiểm tra code |
+
+### Test E2E
+Lần đầu cài trình duyệt cho Playwright: `npx playwright install chromium`. Sau đó `npm run test:e2e`.
+Test tự chạy `next dev` ở cổng 3100 với `NEXT_PUBLIC_DEMO_MODE=1` (không gọi Supabase thật, kể cả khi `.env.local` có khoá thật), dữ liệu lưu riêng ở `e2e/.data/` và được xoá trước mỗi lần chạy, nên không ảnh hưởng `.demo-data.json`. Đổi cổng bằng biến `E2E_PORT`.
 
 ## Bảo mật dữ liệu
 Mọi bảng bật Row Level Security: chỉ 2 thành viên của một đám cưới mới đọc/ghi được dữ liệu của đám cưới đó. Tạo đám cưới và tham gia chỉ đi qua hàm `create_wedding` / `join_wedding` (tối đa 2 người, mỗi vai một người). Mã mời không sửa được từ phía trình duyệt.
