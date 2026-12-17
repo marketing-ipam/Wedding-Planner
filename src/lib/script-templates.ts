@@ -69,6 +69,67 @@ export const SCRIPT_TEMPLATES: ScriptTemplate[] = [
     ],
   },
   {
+    key: "vu-quy",
+    name: "Lễ vu quy",
+    start: "08:00",
+    sections: [
+      {
+        title: "Chuẩn bị",
+        steps: [
+          [60, "Cô dâu trang điểm, mặc áo cưới", "Nhà gái hoàn tất bàn thờ gia tiên, bàn tiếp khách; chụp ảnh cô dâu chuẩn bị."],
+          [20, "Đoàn nhà trai tập trung, di chuyển", "Kiểm tra lễ rước dâu (trầu cau, rượu, hoa cưới); báo nhà gái khi gần tới."],
+        ],
+      },
+      {
+        title: "Nghi lễ tại nhà gái",
+        steps: [
+          [10, "Đón đoàn nhà trai", "Đại diện nhà gái ra cổng đón, mời vào chỗ ngồi, mời nước."],
+          [5, "Giới thiệu thành viên hai gia đình", ""],
+          [10, "Nhà trai phát biểu, xin đón dâu", "Đại diện nhà trai trao lễ, xin phép được rước cô dâu về nhà trai."],
+          [5, "Nhà gái đáp lời, nhận lễ", ""],
+          [10, "Chú rể trao hoa, đón cô dâu", "Mẹ cô dâu (hoặc người được chọn) đưa cô dâu ra; chú rể trao hoa cưới."],
+          [15, "Lễ gia tiên nhà gái", "Cô dâu chú rể thắp hương báo cáo tổ tiên, lạy (vái) gia tiên."],
+          [15, "Bố mẹ dặn dò, trao quà mừng", "Bố mẹ cô dâu dặn dò, trao của hồi môn; họ hàng tặng quà, nếu có."],
+          [20, "Chụp ảnh lưu niệm", "Ảnh cô dâu chú rể với bố mẹ, họ hàng nhà gái và đoàn nhà trai."],
+        ],
+      },
+      {
+        title: "Rước dâu",
+        steps: [
+          [10, "Xin phép ra về, rước dâu ra xe", "Đại diện nhà trai cảm ơn, xin phép đưa dâu; đại diện nhà gái đi cùng đoàn nếu có."],
+        ],
+      },
+    ],
+  },
+  {
+    key: "thanh-hon",
+    name: "Lễ thành hôn",
+    start: "10:00",
+    sections: [
+      {
+        title: "Đón dâu về nhà trai",
+        steps: [
+          [15, "Đoàn rước dâu về tới nhà trai", "Nhà trai sắp xếp chỗ đỗ xe, người ra đón đoàn và đại diện nhà gái."],
+          [10, "Mời đại diện nhà gái vào nhà", "Mời nước, giới thiệu thành viên hai bên nếu có người mới."],
+        ],
+      },
+      {
+        title: "Nghi lễ tại nhà trai",
+        steps: [
+          [15, "Lễ gia tiên nhà trai", "Cô dâu chú rể thắp hương báo cáo tổ tiên nhà trai."],
+          [10, "Đại diện nhà gái gửi gắm cô dâu", "Đại diện nhà gái phát biểu; đại diện nhà trai đáp lời, cảm ơn."],
+          [15, "Ra mắt họ hàng, bố mẹ trao quà", "Cô dâu chú rể chào họ hàng nhà trai; bố mẹ chú rể dặn dò, trao quà mừng."],
+          [10, "Đưa cô dâu vào phòng tân hôn", "Nhờ một người có gia đình hạnh phúc trải giường cưới, rồi dẫn cô dâu vào phòng."],
+          [20, "Chụp ảnh lưu niệm", "Ảnh cô dâu chú rể với bố mẹ, họ hàng nhà trai và đại diện nhà gái."],
+        ],
+      },
+      {
+        title: "Tiệc thân mật",
+        steps: [[60, "Mời hai họ dùng tiệc", "Nhà trai mời đại diện nhà gái dùng tiệc; kết thúc, tiễn nhà gái ra về."]],
+      },
+    ],
+  },
+  {
     key: "tiec-cuoi",
     name: "Tiệc cưới",
     start: "17:30",
