@@ -35,8 +35,10 @@ export interface DemoDB {
 }
 
 const VERSION = 6;
-const FILE = path.join(process.cwd(), ".demo-data.json");
-export const UPLOAD_DIR = path.join(process.cwd(), ".demo-uploads");
+// DEMO_DATA_DIR: thư mục chứa dữ liệu demo (mặc định thư mục gốc dự án). Test E2E dùng thư mục riêng.
+const DATA_DIR = process.env.DEMO_DATA_DIR ? path.resolve(process.env.DEMO_DATA_DIR) : process.cwd();
+const FILE = path.join(DATA_DIR, ".demo-data.json");
+export const UPLOAD_DIR = path.join(DATA_DIR, ".demo-uploads");
 
 /** Tài khoản test của chế độ demo (chỉ tồn tại trong file dữ liệu local). */
 export const DEMO_ACCOUNTS = {
@@ -55,6 +57,7 @@ export function loadDB(): DemoDB {
 }
 
 export function saveDB(db: DemoDB) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify(db, null, 2), "utf8");
 }
 

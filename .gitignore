@@ -46,3 +46,8 @@ next-env.d.ts
 .demo-data.json
 .demo-uploads/
 .vercel
+
+# playwright
+/test-results/
+/playwright-report/
+/e2e/.data/
