@@ -24,7 +24,7 @@ function done(extra?: Partial<NonNullable<ScriptResult>>): ScriptResult {
 
 // ---------- Dịp ----------
 
-/** Tạo dịp mới, có thể từ mẫu (Dạm ngõ, Ăn hỏi, Tiệc cưới) hoặc trống. */
+/** Tạo dịp mới, có thể từ mẫu (Dạm ngõ, Ăn hỏi, Lễ vu quy, Lễ thành hôn, Tiệc cưới) hoặc trống. */
 export async function createEvent(_: ScriptResult, fd: FormData): Promise<ScriptResult> {
   const { supabase, wedding } = await getContext();
   const name = str(fd.get("name"));
